@@ -132,3 +132,23 @@ class MinesweeperGame:
             return self.visible.copy(), float(self.SIZE), True, True
 
         return self.visible.copy(), float(revealed_now), False, False
+
+    def print_board(self):
+        print("\n   " + " ".join(f"{c:2}" for c in range(self.COL)))
+        print("  +" + "---" * self.COL + "+")
+        for r in range(self.ROW):
+            row_str = f"{r:2}|"
+            for c in range(self.COL):
+                val = int(self.visible[r, c])
+                if val == FLAGGED:
+                    row_str += " F "
+                elif val == UNOPENED:
+                    row_str += " . "
+                elif val == HAS_MINE:
+                    row_str += " * "
+                elif val > 0:
+                    row_str += f" {val} "
+                else:  # val == 0
+                    row_str += "   "
+            print(row_str + "|")
+        print("  +" + "---" * self.COL + "+")
