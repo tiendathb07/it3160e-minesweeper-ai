@@ -1,5 +1,5 @@
 import random
-
+import time
 import sys
 from pathlib import Path
 
@@ -82,21 +82,29 @@ class MinesweeperAICSP():
 
         return constraints, no_info_cell_neighbor
 
+    #rut gon constraints
     def optimize_constraints(self, constraints):
         changed = True
         active = [(set(cells),count) for cells,count in constraints]
+
+        #kiem tra neu ko co thay doi gi co nghia la da toi uu het cac constraints
         while changed:
             changed = False
             for cells , count in active:
+                #loai bo tat ca cell duoc xac dinh la ko co bom trong moi constraint
                 cells = {x for x in cells if x not in self.safes}
+
+                #neu cell duoc gan co thi loai bo cell khoi constraint va count giam di 1
                 for x in list(cells):
                     if x in self.flagged:
                         count-=1
                         cells.remove(x)
 
+                #neu list cells rong sau khi loai bo cell an toan va cell co bom trong 1 constraint thi ta nhay den constraint khac
                 if not cells:
                     continue
 
+                #neu so cell con lai trong constraint bang voi so luong bom thi gan co het cho cell nay va xoa het cells khoi constraint
                 if count == len(cells):
                     for x in cells:
                         if x not in self.flagged:
@@ -104,32 +112,47 @@ class MinesweeperAICSP():
                             changed=True
                     cells.clear()        
 
+                #neu ko co bom thi chac chan nhung o nay an toan va xoa het cells khoi constraint
                 elif count == 0:
                     for x in cells:
                         if x not in self.safes:
                             self.safes.add(x)
                             changed=True
                     cells.clear()
+
+            #luu lai cac constraint co so luong cells khac rong vao active
             active = [(cells,count) for cells, count in active if cells]
 
             n=len(active)
             new_constraints = []
+            clone_active = active.copy()
             for i in range(n):
-                c1,k1 = active[i]
+                c1,k1 = clone_active[i]
+                rm = False
                 for j in range(n):
                     if (i!=j):
-                        c2,k2 = active[j]
-                        if c1.issubset(c2):
-                            diff = c2 - c1
-                            dk = k2 - k1
-                            if diff and (diff,dk) not in active and (diff,dk) not in new_constraints:
+                        c2,k2 = clone_active[j]
+
+                        #kiem tra xem co constraint nao la subset ko, neu phai thi xoa constraint cha va them constraint moi(VD: A+B=1, A+B+C+D=2 -> C+D=1)
+                        if c2.issubset(c1):
+                            rm = True
+                            diff = c1 - c2
+                            dk = k1 - k2
+                            if diff and (diff,dk) not in clone_active and (diff,dk) not in new_constraints:
                                 new_constraints.append((diff,dk))
                                 changed = True
+
+                if rm and (c1,k1) in active: active.remove((c1,k1))
+
+            #them cac constraints moi vao cuoi list
             active.extend(new_constraints)
 
         cleaned = [] 
         for cells,count in active:
+            #list cac cells con lai trong moi constraint chua duoc gan co hay xac dinh la an toan
             rem_cells = {x for x in cells if x not in self.safes and x not in self.flagged}
+
+            #so bom con lai trong moi constraint
             mines_known = sum(1 for x in cells if x in self.flagged)
             if rem_cells:
                 cleaned.append((rem_cells, count - mines_known))
@@ -154,7 +177,7 @@ class MinesweeperAICSP():
 
         visited = set()
         mines_count_per_var = [0] * len(vars_list)
-        #BFS
+        #BFS de tim cac cells co lien ket voi nhau
         for root in range(len(vars_list)):
             if root in visited:
                 continue
@@ -175,12 +198,14 @@ class MinesweeperAICSP():
                                 visited.add(v_id)
                                 stack.append(v_id)
 
+            #sau khi BFS da tim ra duoc cac cells co lien ket voi nhau
             comp_vars.sort()
             comp_constraints = [indexed_constraints[c_id] for c_id in comp_c_ids]
             local_mine_hit = [0]*len(comp_vars)
             total_sol = 0
             assignment = {}
 
+            #kiem tra dieu kien de cut nhanh khi backtrack
             def check_if_can_cut_leaf(assignment, final_check = False):
                 for id_cell,count in comp_constraints:
                     assigned_count = 0
@@ -190,10 +215,15 @@ class MinesweeperAICSP():
                             assigned_count += assignment[v]
                         else:
                             unassigned_count += 1
+                    #neu sau khi da gan gia tri cho 1 vai cells ma tong nhung cells co bom trong nhung cells nay lon hon so luong bom thi cut
                     if assigned_count > count:
                         return False
+
+                    #sau khi da gan gia tri nhung ke ca khi gan cac cells con lai la bom thi tong luong bom nho hon so luong bom da biet thi cut
                     if assigned_count + unassigned_count < count:
                         return False
+
+                    #sau khi da gan het gia tri cho cac cells trong comp_var ma ko thoa man constraint thi cut
                     if final_check and assigned_count!=count:
                         return False
                 return True
@@ -227,12 +257,13 @@ class MinesweeperAICSP():
         constraints, no_info_cell_neighbor = self.make_constraints(visible)
         cleaned_constraints = self.optimize_constraints(constraints)
 
+
         safe_candidates = [cell for cell in self.safes if cell not in self.moves and visible[cell[0],cell[1]] == UNOPENED]
 
         if safe_candidates:
             move = random.choice(safe_candidates)
             self.moves.add(move)
-            return move , "SAFE1"
+            return move , "SAFE after optimize constraints"
 
         cells_neighbor_prob = self.calculate_probabilities(cleaned_constraints, no_info_cell_neighbor)
 
@@ -242,7 +273,7 @@ class MinesweeperAICSP():
                 self.safes.add(cell)
             move = random.choice(zero_prob_cells)
             self.moves.add(move)
-            return move , "SAFE2"
+            return move , "SAFE after backtrack"
 
         unopened_cell = [(r,c) for r in range (self.ROW) for c in range (self.COL) if (r,c) not in self.flagged and (r,c) not in self.moves and visible[(r,c)] == UNOPENED]
         if not unopened_cell:
@@ -261,11 +292,11 @@ class MinesweeperAICSP():
 
         if best_neighbor_cell != None and (not outside_cells or best_neighbor_prob <= default_prob):
             self.moves.add(best_neighbor_cell)
-            return best_neighbor_cell, "CSP1"
+            return best_neighbor_cell, "choose neighbor cell with best_prob"
 
         move = random.choice(outside_cells)
         self.moves.add(move)
-        return move, "CSP2"
+        return move, "choose random cell"
 
 
 def playgame(mode, seed=1, render=True):
@@ -298,7 +329,17 @@ def playgame(mode, seed=1, render=True):
 
 
 if __name__ == "__main__":
-    playgame(MODES["Beginner"], seed=1, render=True)
+    #playgame(MODES["Beginner"], seed=1, render=True)
 
-    wins = sum(playgame(MODES["Intermediate"], seed=s, render=False) for s in range(100))
-    print(f"Beginner win rate (100 seeds): {wins}/100 ({wins}%)")
+    mode = "Beginner"
+    def run(mode,attempt):
+        time1 = time.time()
+        wins = 0
+        for s in range (attempt):
+            wins += playgame(MODES[mode],s,render=False)
+        time2 = time.time()
+        print(f"{mode} win rate ({attempt} seeds): {wins}/{attempt} ({(wins/attempt*100):.2f}%) : {(time2-time1):.2f} s")
+
+    run("Beginner",1000)
+    run("Intermediate",1000)
+    run("Expert",1000)
