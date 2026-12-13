@@ -65,7 +65,7 @@ class CNNTrainingVisualizer:
         if autostart:
             self.start()
         else:
-            self.status_var.set("Set the options, then press Start.")
+            self.status_var.set("Set options, then press Start.")
         self.root.after(150, self._poll_queue)
 
     def start(self):
@@ -85,7 +85,7 @@ class CNNTrainingVisualizer:
         top_frame = tk.Frame(self.root, bg="#C0C0C0", pady=8, padx=12)
         top_frame.pack(fill=tk.X)
 
-        self.status_var = tk.StringVar(value="Initializing PyTorch & training thread...")
+        self.status_var = tk.StringVar(value="Starting...")
         self.status_label = tk.Label(
             top_frame, textvariable=self.status_var, fg="black", bg="#C0C0C0",
             font=("Tahoma", 10, "bold"),
@@ -150,10 +150,10 @@ class CNNTrainingVisualizer:
                 on_snapshot=handle_snapshot,
             )
         except InterruptedError:
-            self.msg_queue.put(("status", "Stopped. Best weights are kept."))
+            self.msg_queue.put(("status", "Stopped. Best weights kept."))
         except Exception as exc:
             traceback.print_exc()
-            self.msg_queue.put(("error", f"Worker error ({type(exc).__name__}): {exc}"))
+            self.msg_queue.put(("error", f"Error: {exc}"))
 
     def _poll_queue(self):
         if not self.replay.winfo_exists():
@@ -172,7 +172,7 @@ class CNNTrainingVisualizer:
                     for cp in self.checkpoints
                 ]
                 self.cp_combo["values"] = labels
-                if len(self.checkpoints) == 1:  # never pull the viewer off their replay
+                if len(self.checkpoints) == 1:
                     self.current_cp_idx = 0
                     self.cp_combo.current(self.current_cp_idx)
                     self._refresh_game_list()

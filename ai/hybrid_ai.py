@@ -1,4 +1,3 @@
-"""Hybrid Minesweeper AI: exact CSP deduction first, trained FCN for forced guesses."""
 import os
 os.environ.setdefault("KMP_DUPLICATE_LIB_OK", "TRUE")
 
@@ -37,8 +36,6 @@ class MinesweeperAIHybrid(MinesweeperCSP):
         for r, c in self.flagged:
             if board[r, c] == UNOPENED:
                 board[r, c] = FLAGGED
-        # load_model sets the mine count from `mode`, so the density is already
-        # correct even when the 9x9 weights are reused on a larger board.
         return predict_mine_probs(self.model, board, self.device)
 
     def guess(self, visible, probs, interior, p_interior):
