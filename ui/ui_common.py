@@ -145,8 +145,8 @@ class Board(tk.Frame):
                             cv.create_line(x + 4, y + 4, x + s - 4, y + s - 4, width=2)
                             cv.create_line(x + s - 4, y + 4, x + 4, y + s - 4, width=2)
                         continue
-                    if xray and has_mine:  # faded behind a percentage, so both stay readable
-                        self.icon("mine", x, y, faded=risk is not None)
+                    if xray and has_mine:  # always faded, so percentages stay readable
+                        self.icon("mine", x, y, faded=True)
                     if risk is not None:
                         cv.create_text(x + s / 2, y + s / 2, text=f"{risk * 100:.0f}%",
                                        font=("Tahoma", -max(8, int(s * 0.34)), "bold"))
@@ -230,7 +230,7 @@ def record_game(mode, seed, choose, flags=(), safes=(), probs_of=None):
 
 
 class Replay(tk.Frame):
-    """Board plus step slider, arrows, play button, speed and x-ray."""
+    """Board with step slider, arrows, play button, speed and x-ray."""
 
     def __init__(self, parent, mode, on_new=None):
         super().__init__(parent, bg=GRAY)
@@ -250,19 +250,19 @@ class Replay(tk.Frame):
                                command=lambda v: self.show(int(float(v))), **style)
         self.slider.pack(side="left", padx=2)
         tk.Button(row, text=">", width=3, bg=GRAY, command=lambda: self.move(1)).pack(side="left")
-        self.xray = tk.BooleanVar(value=False)
-        tk.Checkbutton(box, text="X-ray mines", variable=self.xray, command=self.redraw, bg=GRAY,
-                       activebackground=GRAY, fg="#B00000", activeforeground="#B00000",
-                       font=("Tahoma", 10)).pack(pady=(6, 0))
         play_row = tk.Frame(box, bg=GRAY)
         play_row.pack(pady=(6, 0))
         self.play_button = tk.Button(play_row, text="Play", width=10, bg=GRAY, bd=3,
                                      font=("Tahoma", 10, "bold"), command=self.toggle)
-        self.play_button.pack(side="left", padx=(0, 16))
+        self.play_button.pack(side="left", padx=(0, 10))
         tk.Label(play_row, text="Speed", bg=GRAY, font=("Tahoma", 10)).pack(side="left", padx=(0, 6))
-        self.speed = tk.Scale(play_row, from_=1, to=10, length=160, showvalue=False, **style)
+        self.speed = tk.Scale(play_row, from_=1, to=10, length=80, showvalue=False, **style)
         self.speed.set(5)
         self.speed.pack(side="left")
+        self.xray = tk.BooleanVar(value=False)
+        tk.Checkbutton(play_row, text="X-ray mines", variable=self.xray, command=self.redraw, bg=GRAY,
+                       activebackground=GRAY, fg="#B00000", activeforeground="#B00000",
+                       font=("Tahoma", 10)).pack(side="left", padx=(12, 0))
         self.load(None)
 
     def load(self, record):

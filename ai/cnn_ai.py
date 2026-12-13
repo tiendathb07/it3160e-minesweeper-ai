@@ -117,7 +117,7 @@ def load_model(mode, path=None, device=None):
     path = Path(path or latest_weights(mode) or default_weights_path(mode))
     device = device or get_device()
     if not path.exists():
-        raise FileNotFoundError(f"No trained weights found at {path}.\nTrain first with: python ai/cnn_ai.py")
+        raise FileNotFoundError(f"No weights at {path}.\nTrain first: python ai/cnn_ai.py")
 
     _, _, mines = mode
     ckpt = torch.load(path, map_location=device, weights_only=True)
@@ -130,8 +130,8 @@ def load_model(mode, path=None, device=None):
         model.load_state_dict(state)
     except RuntimeError as err:
         raise RuntimeError(
-            f"{path.name} uses an older incompatible architecture. "
-            f"Retrain once with: python ai/cnn_ai.py"
+            f"{path.name} does not match this model.\n"
+            f"Retrain: python ai/cnn_ai.py"
         ) from err
     model.eval()
     return model
@@ -186,8 +186,6 @@ def collect_samples(
 
     while len(states) < sample_size:
         for g in games:
-            # A first click can win instantly. Keep restarting until the game is
-            # in progress, because a freshly reset game has true_board = None.
             while g.first_click:
                 g.step((rng.randrange(rows), rng.randrange(cols)))
                 if g.done:

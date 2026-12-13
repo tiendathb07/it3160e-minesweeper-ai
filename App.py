@@ -1,13 +1,7 @@
-"""Minesweeper: play, train the CNN, and watch the AI solvers in one window.
-
-Run:  python app.py
-Optional images: assets/mine.png, assets/flag.png (square, transparent background).
-"""
 import csv
 import os
 import random
 import re
-import shutil
 import time
 os.environ.setdefault("KMP_DUPLICATE_LIB_OK", "TRUE")
 
@@ -23,15 +17,14 @@ ROOT = Path(__file__).resolve().parent
 RESULTS = ROOT / "training_results"
 sys.path[:0] = [str(ROOT), str(ROOT / "ui"), str(ROOT / "ai")]
 
-from env.minesweeper import FLAGGED, HAS_MINE, MODES, UNOPENED, MinesweeperGame, get_neighbors
+from env.minesweeper import MODES, MinesweeperGame
 from ui_common import Board, Replay, make_ai, record_game, scroll_area, weight_files
 
-# torch is imported only when needed, so playing and CSP work without it.
-GRAY, LIGHT, DARK, BLUE = "#C0C0C0", "#FFFFFF", "#808080", "#000080"
-NUMBERS = {1: "#0000FF", 2: "#008000", 3: "#FF0000", 4: "#000080",
-           5: "#800000", 6: "#008080", 7: "#000000", 8: "#808080"}
+GRAY, BLUE = "#C0C0C0", "#000080"
 FONT = ("Tahoma", 10)
 BOLD = ("Tahoma", 10, "bold")
+
+
 def button(parent, text, command, width=26, **kw):
     return tk.Button(parent, text=text, command=command, width=width, font=BOLD, bg=GRAY,
                      activebackground="#D4D0C8", relief="raised", bd=3, pady=3, **kw)
@@ -95,9 +88,9 @@ class App:
 
     # ---------- screens ----------
     def screen(self, title, back=None):
-        """Replace the window contents. Returns None if the person stays put."""
+        """Replace window contents. Returns None if user stays."""
         if self.training():
-            if not messagebox.askyesno("Stop training?", "Stop training? The best saved weights are kept."):
+            if not messagebox.askyesno("Stop training?", "Stop training? Best weights stay saved."):
                 return None
             self.viewer.stop.set()
         if self.job:
@@ -109,7 +102,7 @@ class App:
         self.body.pack()
         head = tk.Frame(self.body, bg=BLUE, padx=4, pady=3)
         head.pack(fill="x", pady=(0, 8))
-        if back:  # packed first with side="bottom", so it stays below everything else
+        if back:
             button(self.body, "Back", back, width=12).pack(side="bottom", pady=(12, 0))
         tk.Label(head, text=title, font=("Tahoma", 14, "bold"), bg=BLUE,
                  fg="white").pack(side="left", padx=4)
@@ -154,8 +147,8 @@ class App:
                 if not (5 <= r <= 24 and 8 <= c <= 40 and 1 <= m <= r * c - 9):
                     raise ValueError
             except ValueError:
-                messagebox.showerror("Custom board", "Use 5-24 rows, 8-40 columns, "
-                                     "and 1 to (rows x columns - 9) mines.")
+                messagebox.showerror("Custom board", "Use integers. Rows 5-24, columns 8-40, "
+                                     "mines 1 to rows x columns - 9.")
                 return
             self.play((r, c, m))
 
@@ -192,22 +185,13 @@ class App:
             game = state["game"]
             if game.done:
                 return
-            value = game.visible[cell]
             if kind == "flag":
                 game.toggle_flag(cell)
             else:
-                targets = [cell]
-                if 1 <= value <= 8:  # classic chord on a satisfied number
-                    near = get_neighbors(cell, game.rows, game.cols)
-                    if sum(game.visible[n] == FLAGGED for n in near) == value:
-                        targets = near
-                for t in targets:
-                    if game.visible[t] == UNOPENED:
-                        game.step(t)
-                        if game.done:
-                            state["boom"] = None if game.won else t
-                            break
-                if not game.first_click and self.job is None and not game.done:
+                game.step(cell)
+                if game.done:
+                    state["boom"] = None if game.won else cell
+                elif not game.first_click and self.job is None:
                     self.job = self.root.after(1000, tick)
             redraw()
 
@@ -256,20 +240,20 @@ class App:
                 record = record_game(mode, seed, choose, flags, safes, probs_of)
             except FileNotFoundError:
                 state["replay"].load(None)
-                if messagebox.askyesno("Train first", f"{kind} has no trained weights for this "
-                                       "board.\nOpen the training screen?"):
+                if messagebox.askyesno("Train first", f"No {kind} weights for this board.\n"
+                                       "Open training?"):
                     self.train_menu()
                 return
             except Exception as exc:
                 traceback.print_exc()
-                messagebox.showerror(kind, f"Could not run the AI:\n{exc}")
+                messagebox.showerror(kind, f"Could not run AI:\n{exc}")
                 return
             state["replay"].load(record)
 
         def changed(_event=None):
             kind, mode, _ = selection()
             if kind == "CSP":
-                second.pack_forget()  # CSP has no weights
+                second.pack_forget()
             else:
                 second.pack(before=holder, pady=4)
             files.clear()
@@ -368,12 +352,12 @@ class App:
 
     def train_screen(self, name):
         if self.viewer and self.viewer.thread and self.viewer.thread.is_alive() and self.viewer.stop.is_set():
-            messagebox.showinfo("Training", "The last run is still stopping. Try again shortly.")
+            messagebox.showinfo("Training", "Last run is still stopping. Try again soon.")
             return
         try:
             from cnn_visualizer import CNNTrainingVisualizer
         except ImportError as exc:
-            messagebox.showerror("Training", f"Could not load the trainer:\n{exc}")
+            messagebox.showerror("Training", f"Could not load trainer:\n{exc}")
             return
         body = self.screen(f"Train CNN: {name}", self.train_menu)
         if not body:
@@ -413,7 +397,7 @@ class App:
 
         def refresh():
             files = [p for p in RESULTS.rglob("*.pt") if re.search(rf"_{tag}(_previous)?\.pt$", p.name)]
-            files.sort(key=lambda p: p.stat().st_mtime, reverse=True)  # newest first
+            files.sort(key=lambda p: p.stat().st_mtime, reverse=True)
             names = [p.relative_to(RESULTS).as_posix() for p in files]
             source.config(values=names)
             if source.get() not in names:
@@ -433,7 +417,7 @@ class App:
         latest_label = label(body, "", BOLD)
         latest_label.pack()
 
-        def show_latest():  # repeats, because training creates and updates files
+        def show_latest():
             if latest_label.winfo_exists():
                 path = latest_weights(MODES[name])
                 shown = path.relative_to(RESULTS).as_posix() if path else "none"
@@ -453,12 +437,12 @@ class App:
                 if n["Updates"] < 1 or n["Evaluate every"] < 1 or min(n.values()) < 0:
                     raise ValueError
             except ValueError:
-                messagebox.showerror("Training", "Use whole numbers. Updates and Evaluate every start at 1.")
+                messagebox.showerror("Training", "Use integers. Updates and Evaluate every need 1 or more.")
                 return
             viewer.updates, viewer.snapshot_every = n["Updates"], n["Evaluate every"]
             if keep.get():
                 if not source.get():
-                    messagebox.showinfo("Training", "No saved weights for this board. Untick to start a new model.")
+                    messagebox.showinfo("Training", "No saved weights. Untick to start new model.")
                     return
                 target = RESULTS / source.get()
             else:
@@ -481,20 +465,20 @@ class App:
                        font=FONT).pack(side="left", padx=4)
 
     def ask_weights_path(self, mode, title):
-        """Ask for a name and return an unused file in training_results/saved, or None."""
+        """Ask for name, return unused file in training_results/saved, or None."""
         tag, stamp = "{}x{}_{}".format(*mode), time.strftime("%Y%m%d_%H%M")
         mode_name = next((n for n, md in MODES.items() if md == mode), None)
         default = f"{mode_name}_{stamp}" if mode_name else f"Custom_{stamp}_{tag}"
         while True:
-            name = simpledialog.askstring(title, "Name for the weights file:", initialvalue=default)
+            name = simpledialog.askstring(title, "Weights file name:", initialvalue=default)
             if not name:
                 return None
             clean = re.sub(r"[^A-Za-z0-9_-]+", "_", name).removesuffix(f"_{tag}")
-            target = RESULTS / "saved" / f"{clean}_{tag}.pt"  # the tag identifies the board
+            target = RESULTS / "saved" / f"{clean}_{tag}.pt"
             if not target.exists() and not target.with_suffix(".csv").exists():
                 target.parent.mkdir(parents=True, exist_ok=True)
                 return target
-            messagebox.showinfo(title, f"{target.name} already exists. Choose another name.")
+            messagebox.showinfo(title, f"{target.name} exists. Pick another name.")
 
     # ---------- results ----------
     def results(self):
@@ -515,7 +499,7 @@ class App:
             for child in content.winfo_children():
                 child.destroy()
             if not rows:
-                label(content, "No data. Train CNN or open a CSV file.", width=70, height=18).pack()
+                label(content, "No data. Train CNN or open CSV.", width=70, height=18).pack()
             elif view.get() == "table":
                 self.table(content, rows)
             else:
@@ -527,7 +511,7 @@ class App:
                     data = list(csv.DictReader(f))
                 parsed = [{k: float(v) if v else None for k, v in row.items()} for row in data]
                 if parsed and not {"update", "loss", "val_win_rate", "best_val_win_rate"} <= parsed[0].keys():
-                    raise ValueError("this is not a training log")
+                    raise ValueError("not a training log")
             except (OSError, ValueError, TypeError, AttributeError) as exc:
                 messagebox.showerror("Open log", f"Could not read {Path(path).name}:\n{exc}")
                 return
@@ -605,12 +589,11 @@ class App:
     # ---------- dialogs ----------
     def help(self):
         messagebox.showinfo("How to play", (
-            "Open every square that has no mine.\n"
-            "A number counts the mines in the 8 squares around it.\n\n"
-            "Left click: open\nRight click: flag\n"
-            "Left click a number with enough flags: open its neighbours\n\n"
-            "F2 or the face: new game\nEsc: back\nF1: help\n\n"
-            "CSP works at once. Train CNN before using CNN or Hybrid in AI Autoplay.\n"
+            "Open all safe squares.\n"
+            "Numbers count mines in the 8 surrounding squares.\n\n"
+            "Left click: open\nRight click: flag\n\n"
+            "F2: new game\nEsc: back\nF1: help\n\n"
+            "CSP, CNN, hybrid.\n"
             "Hybrid can reuse Beginner weights on larger boards."))
 
     def quit(self):
