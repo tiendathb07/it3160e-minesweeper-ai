@@ -15,7 +15,7 @@ for _p in (ROOT_DIR, SCRIPT_DIR):
 
 from csp_ai import MinesweeperCSP
 from cnn_ai import TEST_SEED_START, default_weights_path, get_device, latest_weights, load_model, predict_mine_probs
-from env.minesweeper import FLAGGED, MODES, UNOPENED, MinesweeperGame
+from env.minesweeper import MODES, UNOPENED, MinesweeperGame
 
 
 
@@ -31,12 +31,8 @@ class MinesweeperAIHybrid(MinesweeperCSP):
         self.model = load_model(mode, path, self.device)
 
     def predict_probs(self, visible):
-        """CNN mine probabilities, with CSP-proven mines marked as flags."""
-        board = visible.copy()
-        for r, c in self.flagged:
-            if board[r, c] == UNOPENED:
-                board[r, c] = FLAGGED
-        return predict_mine_probs(self.model, board, self.device)
+        """CNN mine probabilities."""
+        return predict_mine_probs(self.model, visible, self.device)
 
     def guess(self, visible, probs, interior, p_interior):
         """Forced guess: take the CNN's lowest-risk cell instead of the CSP's."""
