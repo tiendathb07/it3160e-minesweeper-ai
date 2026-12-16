@@ -3,8 +3,13 @@
 [![Course](https://img.shields.io/badge/Course-IT3160E%20Intro%20to%20AI-000080.svg)](#course--team-information)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)](#installation)
 [![PyTorch](https://img.shields.io/badge/PyTorch-2.x-EE4C2C.svg)](#installation)
+[![Report](https://img.shields.io/badge/Report-PDF-B31B1B.svg)](https://drive.google.com/file/d/14B0Tc62Wwm7t-hW1lszy-KB7dC9sMKGw/view?usp=drivesdk)
+[![Slides](https://img.shields.io/badge/Slides-PPTX%20%7C%20PDF-D24726.svg)](https://drive.google.com/file/d/18qiKtya9w5FJ0N68nj9f69pYSVBx1Bqp/view?usp=drivesdk)
 
 A comparative study and interactive desktop suite evaluating **symbolic constraint satisfaction**, **deep convolutional neural networks**, and **neuro-symbolic hybridization** for solving Minesweeper under partial observability.
+
+- **Project Report:** [Group11_Report.pdf](https://drive.google.com/file/d/14B0Tc62Wwm7t-hW1lszy-KB7dC9sMKGw/view?usp=drivesdk)
+- **Presentation Slides:** [Group11_Slides.pptx](https://drive.google.com/file/d/18qiKtya9w5FJ0N68nj9f69pYSVBx1Bqp/view?usp=drivesdk) | [Group11_Slides.pdf](https://drive.google.com/file/d/1kczxqoJizerjtctb1NV5N03Sx5Yt3hLD/view?usp=drivesdk)
 
 ---
 
